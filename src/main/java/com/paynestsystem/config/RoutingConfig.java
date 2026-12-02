@@ -3,6 +3,8 @@ package com.paynestsystem.config;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.math.BigDecimal;
 
 /**
  * Placeholder for routing configuration (Capstone 3 — load from env/file later).
@@ -10,10 +12,11 @@ import java.util.Map;
 public class RoutingConfig {
 
     private List<String> providerPriority;
-    private Map<String, Double> thresholds;
+    private BigDecimal smallAmountLimit;
+    private Map<String, Set<String>> supportedBanks;
 
     public RoutingConfig() {
-        this.thresholds = new HashMap<>();
+        this.supportedBanks = new HashMap<>();
     }
 
     public List<String> getProviderPriority() {
@@ -24,11 +27,36 @@ public class RoutingConfig {
         this.providerPriority = providerPriority;
     }
 
-    public Map<String, Double> getThresholds() {
-        return thresholds;
+    public BigDecimal getSmallAmountLimit() {
+        return smallAmountLimit;
     }
 
-    public void setThresholds(Map<String, Double> thresholds) {
-        this.thresholds = thresholds != null ? new HashMap<>(thresholds) : new HashMap<>();
+    public void setSmallAmountLimit(BigDecimal smallAmountLimit) {
+        if (smallAmountLimit == null || smallAmountLimit.signum() <= 0) {
+            throw new IllegalArgumentException("Small amount limit must be greater than 0");
+        }
+        this.smallAmountLimit = smallAmountLimit;
+    }
+
+    public void setSupportedBanks(Map<String, Set<String>> supportedBanks) {
+        this.supportedBanks = supportedBanks != null ? new HashMap<>(supportedBanks) : new HashMap<>();
+    }
+
+    //banks this provider takes (none if the name isn't in the map)
+    public Set<String> supportedBanks(String providerName) {
+        return supportedBanks.getOrDefault(providerName, Set.of());
+    }
+
+    //demo numbers and bank lists, all kept here
+    public static RoutingConfig defaults() {
+        RoutingConfig config = new RoutingConfig();
+        config.setProviderPriority(List.of("Provider A", "Provider B"));
+        config.setSmallAmountLimit(new BigDecimal("1000.00"));
+        config.setSupportedBanks(Map.of(
+                "ProviderA", Set.of("FNB", "ABSA", "NEDBANK", "CAPITEC"),
+                "ProviderB", Set.of("CAPITEC", "FNB", "STANDARD BANK")));
+        return config;
     }
 }
+
+

@@ -2,14 +2,16 @@ package com.paynestsystem.providers;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Placeholder provider B (Capstone 3 — replace with real API client, timeouts, retries).
- */
+// Simulated provider B, takes the bigger payments.
+// Succeeds while it is up, fails while it is switched off.
+
 public class ProviderB extends BasePaymentProvider {
+    public ProviderB(){
+        super("ProviderB");
+    }
 
     @Override
     public boolean process(Transaction transaction) {
-        // TODO: Integrate with provider B (auth, idempotency, error mapping)
-        return false;
+        return isAvailable();
     }
 }

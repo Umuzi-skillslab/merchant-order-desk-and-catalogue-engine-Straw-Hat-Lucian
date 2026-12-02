@@ -2,9 +2,6 @@ package com.paynestsystem.providers;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * External payment rail / PSP abstraction (Capstone 3 — students implement integration).
- */
 public interface PaymentProvider {
 
     /**
@@ -19,4 +16,7 @@ public interface PaymentProvider {
      * @return true if this provider is currently available for routing
      */
     boolean isAvailable();
+
+    //name used in rule name and audit trail
+    String getName();
 }
