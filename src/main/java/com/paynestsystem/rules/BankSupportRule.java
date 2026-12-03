@@ -1,19 +1,21 @@
 package com.paynestsystem.rules;
 
 import com.paynestsystem.domain.Transaction;
+import com.paynestsystem.config.RoutingConfig;
 
-/**
- * Example rule based on bank / rail support (Capstone 3 — students maintain allow-lists).
- */
+// matches when the given provider supports the transaction's bank
+
 public class BankSupportRule extends AbstractRoutingRule {
 
-    public BankSupportRule(int priority) {
-        super(priority);
+    private final RoutingConfig config;
+
+    public BankSupportRule(int priority, String providerName, RoutingConfig config) {
+        super(priority, "BankSupport:" + providerName, providerName);
+        this.config = config;
     }
 
     @Override
     public boolean matches(Transaction transaction) {
-        // TODO: Check transaction.getBank() against supported banks per provider
-        return false;
+        return config.supports(providerName(), transaction.getBank());
     }
 }

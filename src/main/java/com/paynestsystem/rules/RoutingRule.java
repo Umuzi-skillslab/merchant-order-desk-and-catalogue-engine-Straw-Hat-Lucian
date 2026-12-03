@@ -19,4 +19,10 @@ public interface RoutingRule {
      * @return priority value for ordering rules
      */
     int priority();
+
+    //name shown in the audit trail
+    String name();
+
+    //the provider this rule is about (null for fallback rule)
+    String providerName();
 }

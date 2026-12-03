@@ -1,19 +1,22 @@
 package com.paynestsystem.rules;
 
 import com.paynestsystem.domain.Transaction;
+import com.paynestsystem.config.RoutingConfig;
 
-/**
- * Fallback when no primary rule matches (Capstone 3 — students define when this applies).
- */
+// applies when the bank is supported by some provider. The engine only asks
+// it after the primary rules fail. Unsupported banks never get a fallback.
+
 public class FallbackRule extends AbstractRoutingRule {
 
-    public FallbackRule(int priority) {
-        super(priority);
+    private final RoutingConfig config;
+
+    public  FallbackRule(int priority, RoutingConfig config) {
+        super(priority, "Fallback", null);
+        this.config = config;
     }
 
     @Override
     public boolean matches(Transaction transaction) {
-        // TODO: Return true when fallback routing should apply
-        return false;
+        return config.supportsBank(transaction.getBank());
     }
 }

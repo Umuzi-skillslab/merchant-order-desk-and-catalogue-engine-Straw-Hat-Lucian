@@ -47,6 +47,26 @@ public class RoutingConfig {
         return supportedBanks.getOrDefault(providerName, Set.of());
     }
 
+    //true if this provider takes the bank (capital letters ignored)
+    public boolean supports(String providerName, String bank) {
+        for (String supportedBank : supportedBanks(providerName)) {
+            if (supportedBank.equalsIgnoreCase(bank)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //true if at least one provider takes the bank
+    public boolean supportsBank(String bank){
+        for (String providerName : supportedBanks.keySet()) {
+            if (supports(providerName, bank)) {
+                return  true;
+            }
+        }
+        return  false;
+    }
+
     //demo numbers and bank lists, all kept here
     public static RoutingConfig defaults() {
         RoutingConfig config = new RoutingConfig();
