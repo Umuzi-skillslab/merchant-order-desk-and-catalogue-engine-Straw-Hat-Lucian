@@ -70,7 +70,7 @@ public class RoutingConfig {
     //demo numbers and bank lists, all kept here
     public static RoutingConfig defaults() {
         RoutingConfig config = new RoutingConfig();
-        config.setProviderPriority(List.of("Provider A", "Provider B"));
+        config.setProviderPriority(List.of("ProviderA", "ProviderB"));
         config.setSmallAmountLimit(new BigDecimal("1000.00"));
         config.setSupportedBanks(Map.of(
                 "ProviderA", Set.of("FNB", "ABSA", "NEDBANK", "CAPITEC"),
