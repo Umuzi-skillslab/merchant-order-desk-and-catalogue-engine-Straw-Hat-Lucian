@@ -75,4 +75,68 @@ class DefaultRoutingEngineTest {
         assertTrue(decision.getReason().contains("Fallback"));
     }
 
+    @Test
+    void amountExactlyOnTheLimitCountsAsSmall() {
+        Transaction transaction = new Transaction(new BigDecimal("1000.00"), "ABSA", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerA, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void amountJustOverTheLimitUsesFallback() {
+        Transaction transaction = new Transaction(new BigDecimal("1000.01"), "ABSA", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertTrue(decision.isFallbackUsed());
+    }
+
+    @Test
+    void largeFnbPaymentGoesToProviderB() {
+        Transaction transaction = new Transaction(new BigDecimal("5000.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void providerADownMeansProviderBIsChosen() {
+        providerA.setAvailable(false);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void everyProviderDownGivesFallbackWithNoProvider() {
+        providerA.setAvailable(false);
+        providerB.setAvailable(false);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertNull(decision.getSelectedProvider());
+        assertTrue(decision.isFallbackUsed());
+        assertTrue(decision.getReason().contains("no available provider"));
+    }
+
+    @Test
+    void auditTrailListsRulesInPriorityOrder() {
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertEquals(3, decision.getAppliedRules().size());
+        assertEquals("BankSupport:ProviderA matched", decision.getAppliedRules().get(0));
+        assertEquals("SmallAmount:ProviderA matched", decision.getAppliedRules().get(2));
+    }
+
 }
