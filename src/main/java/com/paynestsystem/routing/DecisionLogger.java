@@ -1,12 +1,26 @@
 package com.paynestsystem.routing;
+import com.paynestsystem.domain.Transaction;
+import com.paynestsystem.risk.RiskLevel;
 
-/**
- * Minimal audit hook for routing decisions (Capstone 3 — replace with structured logging).
- */
+
+// one readable line per routing decision, for audit review
+
 public class DecisionLogger {
 
-    public void log(RouteDecision decision) {
-        System.out.println("[RouteDecision] reason=" + decision.getReason()
-                + " fallback=" + decision.isFallbackUsed());
+    public String format(Transaction transaction, RouteDecision decision, RiskLevel risk) {
+        String provider = decision.getSelectedProvider() == null
+                ? "none"
+                : decision.getSelectedProvider().getName();
+        return "[RouteDecision] bank=" + transaction.getBank()
+                + " amount=" + transaction.getAmount()
+                + " risk=" + risk
+                + " provider=" + provider
+                + " fallback=" + decision.isFallbackUsed()
+                + " rules=" + decision.getAppliedRules()
+                + " reason=" + decision.getReason();
+    }
+
+    public void log(Transaction transaction, RouteDecision decision, RiskLevel risk) {
+        System.out.println(format(transaction, decision, risk));
     }
 }
