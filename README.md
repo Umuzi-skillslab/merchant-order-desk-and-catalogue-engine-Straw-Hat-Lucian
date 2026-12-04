@@ -3,7 +3,8 @@
 A small order-desk and catalogue engine: customers place orders made up of
 products drawn from a catalogue, the total is calculated for them, and the
 order is paid through a choice of payment rails (card, EFT, wallet and
-buy-now-pay-later).
+buy-now-pay-later). A routing engine then decides which payment provider
+handles a payment and gives it a risk level.
 
 ## Project structure
 
@@ -15,10 +16,24 @@ src/main/java/com/merchant/
              CardPayment, EftPayment, WalletPayment, BuyNowPayLaterPayment
   service/   OrderService
 
+src/main/java/com/paynestsystem/
+  config/     RoutingConfig
+  domain/     Transaction
+  providers/  PaymentProvider, BasePaymentProvider, ProviderA, ProviderB
+  risk/       RiskEvaluator, BasicRiskEvaluator, RiskLevel, TransactionHistory
+  routing/    RoutingEngine, DefaultRoutingEngine, RouteDecision,
+              DecisionLogger, RoutingDemo
+  rules/      RoutingRule, AbstractRoutingRule, BankSupportRule,
+              AmountRoutingRule, FallbackRule
+
 src/test/java/com/merchant/
   domain/    ProductTest, OrderTest, ProductCatalogueTest
   payment/   PaymentMethodTest
   service/   OrderServiceTest
+
+src/test/java/com/paynestsystem/
+  routing/   DefaultRoutingEngineTest
+  risk/      BasicRiskEvaluatorTest
 ```
 
 ## Design decisions
@@ -112,6 +127,79 @@ representing "the same catalogue entry" compare equal even if two `Product`
 instances were constructed separately (useful once products can be
 looked up, merged, or de-duplicated).
 
+## Routing and risk (Capstone 4)
+
+A payment attempt is a `Transaction` with an amount, a bank and a time.
+`DefaultRoutingEngine` picks Provider A or Provider B for it and keeps a list
+of the rules it checked. The routing skeleton came in its own package,
+`com.paynestsystem`, so I left it there and didn't move it into `com.merchant`.
+
+Provider A takes FNB, ABSA, NEDBANK and CAPITEC. Provider B takes CAPITEC, FNB
+and STANDARD BANK.
+
+**Rule order.** Lowest number runs first.
+- 10: `BankSupportRule`, one for each provider
+- 20: `AmountRoutingRule`, Provider A only (R1000.00 or less counts as small)
+- 90: `FallbackRule`, only looked at if nobody qualified
+
+A provider is used if all its rules match and it is up. Provider A is the
+cheap one, so it only takes small amounts. Provider B has no amount rule, so
+it takes any amount at its banks. The engine won't start if a provider is
+missing from `providerPriority`.
+
+**Tie-break.** If both providers qualify, the first one in `providerPriority`
+wins, so A. The reason says that priority picked it.
+
+**Unsupported bank vs fallback.** These are different.
+- If the bank is in neither list, nothing is chosen, `fallbackUsed` is false
+  and the reason names the bank.
+- If the bank is supported but no provider qualifies, the fallback is used,
+  `fallbackUsed` is true and the reason says why nobody qualified. The
+  fallback goes to the first available provider that supports the bank.
+
+A provider that is down never qualifies. If every provider that supports the
+bank is down, the fallback still kicks in but no provider is chosen.
+
+**Risk.** `BasicRiskEvaluator` is LOW under R5000.00, MEDIUM from R5000.00 and
+HIGH from R20000.00. If the same bank had 3 or more payments in the 10 minutes
+before this one, the level goes up one step (HIGH stays HIGH).
+`TransactionHistory` keeps the past payments. `evaluate` only reads it, and
+the caller records the payment after it has been scored.
+
+All the numbers (the R1000.00 limit, the bank lists, the risk amounts, the 10
+minutes and the 3 payments) are in `RoutingConfig`. I made them up. Changing
+one of them makes a test fail.
+
+`ProviderA` and `ProviderB` succeed while they are up and fail while they are
+switched off with `setAvailable(false)`. The provider-down tests use that.
+
+**Two examples**
+- R500.00 from FNB. Rules checked: BankSupport:ProviderA matched,
+  BankSupport:ProviderB matched, SmallAmount:ProviderA matched. Both qualify,
+  so ProviderA wins on priority. `fallbackUsed` false, risk LOW.
+- R5000.00 from ABSA. Rules checked: BankSupport:ProviderA matched,
+  BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match,
+  then Fallback matched. Nobody qualified but ABSA is supported, so the
+  fallback goes to ProviderA. `fallbackUsed` true, risk MEDIUM.
+
+**Sample output** from `RoutingDemo`, one line per decision:
+
+```
+[RouteDecision] bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
+[RouteDecision] bank=TYMEBANK amount=500.00 risk=LOW provider=none fallback=false rules=[BankSupport:ProviderA did not match, BankSupport:ProviderB did not match, SmallAmount:ProviderA matched] reason=Unsupported bank: TYMEBANK
+[RouteDecision] bank=ABSA amount=5000.00 risk=MEDIUM provider=ProviderA fallback=true rules=[BankSupport:ProviderA matched, BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match, Fallback matched] reason=Fallback to ProviderA (ProviderA (rule failed), ProviderB (rule failed))
+```
+
+**Adding a Provider C.** I would write the `ProviderC` class, add its name to
+`providerPriority`, add its banks to the config and add its rules to the list
+the engine gets. The engine, the existing rules and the evaluator stay the
+same.
+
+**Trade-offs**
+- The fallback ignores the R1000.00 limit. ABSA only works with Provider A, so
+  I'd rather the payment goes through than gets refused.
+- The history is only in memory, so it resets every run.
+
 ## Running the app
 
 Requires Java 21 and Maven.
@@ -133,10 +221,14 @@ List<PaymentMethod> methods = List.of(new CardPayment(), new EftPayment(),
         new WalletPayment(20000), new BuyNowPayLaterPayment());
 ```
 
+To see the routing demo, run `RoutingDemo` in IntelliJ. It routes three
+payments (a low amount, an unsupported bank and a fallback) and prints one log
+line for each.
+
 ## Running the tests
 
 ```
-mvn test
+mvn clean test
 ```
 
 Test coverage includes:
@@ -159,3 +251,12 @@ Test coverage includes:
 - Refunds for card and wallet, and EFT confirmed as not refundable
 - A R500 wallet declines a R600 order and keeps its money
 - Wallet balance goes down after a payment and back up after a refund
+- Routing: low amount goes to Provider A by priority, unsupported bank gets
+  no provider and no fallback, supported bank with no qualifying provider
+  uses the fallback
+- The R1000.00 limit counts as small and R1000.01 does not
+- Large FNB payment goes to Provider B, Provider A down sends it to B, and
+  everything down gives a fallback with no provider
+- The audit trail lists the rules in priority order
+- Risk either side of each threshold, and the 3 payments in 10 minutes rule
+  (older payments, other banks and the payment itself don't count)
