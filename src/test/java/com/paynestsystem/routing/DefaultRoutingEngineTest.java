@@ -139,4 +139,57 @@ class DefaultRoutingEngineTest {
         assertEquals("SmallAmount:ProviderA matched", decision.getAppliedRules().get(2));
     }
 
+    @Test
+    void unsupportedBankIsRefusedEvenWhenAProviderHasNoBankRule() {
+        List<RoutingRule> rules = List.of(
+                new AmountRoutingRule(20, "ProviderA", config),
+                new FallbackRule(90, config));
+        DefaultRoutingEngine looseEngine =
+                new DefaultRoutingEngine(rules, List.of(providerA, providerB), config);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "TYMEBANK", Instant.now());
+
+        RouteDecision decision = looseEngine.route(transaction);
+
+        assertNull(decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertTrue(decision.getReason().contains("TYMEBANK"));
+    }
+
+    @Test
+    void providerWithNoBankRuleCannotTakeABankItDoesNotSupport() {
+        List<RoutingRule> rules = List.of(
+                new BankSupportRule(10, "ProviderB", config),
+                new AmountRoutingRule(20, "ProviderA", config));
+        DefaultRoutingEngine looseEngine =
+                new DefaultRoutingEngine(rules, List.of(providerA, providerB), config);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "STANDARD BANK", Instant.now());
+
+        RouteDecision decision = looseEngine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void raisingTheSmallAmountLimitMovesAPaymentOffTheFallback() {
+        config.setSmallAmountLimit(new BigDecimal("6000.00"));
+        Transaction transaction = new Transaction(new BigDecimal("5000.00"), "ABSA", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerA, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void loweringTheSmallAmountLimitSendsAPaymentToProviderB() {
+        config.setSmallAmountLimit(new BigDecimal("100.00"));
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+    }
+
 }

@@ -55,6 +55,10 @@ public class DefaultRoutingEngine implements RoutingEngine {
             }
         }
 
+        if (!config.supportsBank(bank)){
+            return new RouteDecision(null, "Unsupported bank: " +bank, trail, false);
+        }
+
         List<String> qualified = new ArrayList<>();
         List<String> rejectionNotes = new ArrayList<>();
 
@@ -62,6 +66,8 @@ public class DefaultRoutingEngine implements RoutingEngine {
             String name = provider.getName();
             if (!evaluatedProviders.contains(name)) {
                 rejectionNotes.add(name + " (no rules)");
+            } else if (!config.supports(name, bank)){
+                rejectionNotes.add(name + " (does not support "  + bank + ")");
             } else if (failedProviders.contains(name)) {
                 rejectionNotes.add(name + " (rule failed)");
             } else if (!provider.isAvailable()) {
@@ -79,9 +85,6 @@ public class DefaultRoutingEngine implements RoutingEngine {
             return new RouteDecision(chosen, reason, trail, false);
         }
 
-        if (!config.supportsBank(bank)) {
-            return new RouteDecision(null, "Unsupported bank: " + bank, trail, false);
-        }
 
         boolean fallbackRuleMatched = false;
         for (RoutingRule rule : rules) {
