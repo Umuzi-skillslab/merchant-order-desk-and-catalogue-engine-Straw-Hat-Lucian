@@ -42,6 +42,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
         List<String> trail = new ArrayList<>();
         Set<String> evaluatedProviders = new HashSet<>();
         Set<String> failedProviders = new HashSet<>();
+        Map<String, String> failedRuleNames = new LinkedHashMap<>();
 
         for (RoutingRule rule : rules) {
             if (rule.providerName() == null) {
@@ -52,6 +53,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
             evaluatedProviders.add(rule.providerName());
             if (!matched) {
                 failedProviders.add(rule.providerName());
+                failedRuleNames.putIfAbsent(rule.providerName(), rule.name());
             }
         }
 
@@ -69,7 +71,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
             } else if (!config.supports(name, bank)){
                 rejectionNotes.add(name + " (does not support "  + bank + ")");
             } else if (failedProviders.contains(name)) {
-                rejectionNotes.add(name + " (rule failed)");
+                rejectionNotes.add(name + " (failed " + failedRuleNames.get(name) + ")");
             } else if (!provider.isAvailable()) {
                 rejectionNotes.add(name + " (unavailable)");
             } else {

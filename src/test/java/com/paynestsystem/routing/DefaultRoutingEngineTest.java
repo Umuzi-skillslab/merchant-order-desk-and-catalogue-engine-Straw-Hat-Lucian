@@ -192,4 +192,14 @@ class DefaultRoutingEngineTest {
         assertFalse(decision.isFallbackUsed());
     }
 
+    @Test
+    void fallbackReasonNamesTheRuleThatRejectedEachProvider() {
+        Transaction transaction = new Transaction(new BigDecimal("5000.00"), "ABSA", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertTrue(decision.getReason().contains("failed SmallAmount:ProviderA"));
+        assertTrue(decision.getReason().contains("does not support ABSA"));
+    }
+
 }
