@@ -18,6 +18,9 @@ public class RoutingConfig {
     private BigDecimal highRiskAmount;
     private Duration velocityWindow;
     private int velocityLimit;
+    private int bankRulePriority;
+    private int amountRulePriority;
+    private int fallbackRulePriority;
 
     public RoutingConfig() {
         this.supportedBanks = new HashMap<>();
@@ -105,6 +108,23 @@ public class RoutingConfig {
         return velocityLimit;
     }
 
+    // lower numbers run first (only asks for fallback rule if no one qualifies)
+    public void setRulePriority(int bank, int amount, int fallback){
+        this.bankRulePriority = bank;
+        this.amountRulePriority = amount;
+        this.fallbackRulePriority = fallback;
+    }
+
+    public int getBankRulePriority() {
+        return bankRulePriority;
+    }
+    public  int getAmountRulePriority() {
+        return  amountRulePriority;
+    }
+    public  int getFallbackRulePriority() {
+        return  fallbackRulePriority;
+    }
+
     // demo numbers and bank lists, all kept here
     public static RoutingConfig defaults() {
         RoutingConfig config = new RoutingConfig();
@@ -115,6 +135,7 @@ public class RoutingConfig {
                 "ProviderB", Set.of("CAPITEC", "FNB", "STANDARD BANK")));
         config.setRiskAmounts(new BigDecimal("5000.00"), new BigDecimal("20000.00"));
         config.setVelocity(Duration.ofMinutes(10), 3);
+        config.setRulePriority(10, 20, 90);
         return config;
     }
 }

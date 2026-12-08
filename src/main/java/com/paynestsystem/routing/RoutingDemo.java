@@ -24,12 +24,12 @@ public class RoutingDemo {
 
         List<PaymentProvider> providers = List.of(new ProviderA(), new ProviderB());
 
-        // bank rules run first (10), then the amount rule (20), fallback last (90)
+        // priorities come from the config
         List<RoutingRule> rules = List.of(
-                new BankSupportRule(10, "ProviderA", config),
-                new BankSupportRule(10, "ProviderB", config),
-                new AmountRoutingRule(20, "ProviderA", config),
-                new FallbackRule(90, config));
+                new BankSupportRule(config.getAmountRulePriority(), "ProviderA", config),
+                new BankSupportRule(config.getAmountRulePriority(), "ProviderB", config),
+                new AmountRoutingRule(config.getAmountRulePriority(), "ProviderA", config),
+                new FallbackRule(config.getFallbackRulePriority(), config));
 
         DefaultRoutingEngine engine = new DefaultRoutingEngine(rules, providers, config);
         TransactionHistory history = new TransactionHistory();

@@ -11,7 +11,8 @@ public class DecisionLogger {
         String provider = decision.getSelectedProvider() == null
                 ? "none"
                 : decision.getSelectedProvider().getName();
-        return "[RouteDecision] bank=" + transaction.getBank()
+        return "[RouteDecision] time=" + transaction.getTimestamp()
+                + " bank=" + transaction.getBank()
                 + " amount=" + transaction.getAmount()
                 + " risk=" + risk
                 + " provider=" + provider
