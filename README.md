@@ -147,6 +147,10 @@ cheap one, so it only takes small amounts. Provider B has no amount rule, so
 it takes any amount at its banks. The engine won't start if a provider is
 missing from `providerPriority`.
 
+The fallback rule is only checked if no provider qualifies, so it doesn't
+matter where it sits in the list. The bank is also checked first. If no
+provider supports it, nothing is chosen, even if a provider has no bank rule.
+
 **Tie-break.** If both providers qualify, the first one in `providerPriority`
 wins, so A. The reason says that priority picked it.
 
@@ -185,9 +189,9 @@ switched off with `setAvailable(false)`. The provider-down tests use that.
 **Sample output** from `RoutingDemo`, one line per decision:
 
 ```
-[RouteDecision] bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
-[RouteDecision] bank=TYMEBANK amount=500.00 risk=LOW provider=none fallback=false rules=[BankSupport:ProviderA did not match, BankSupport:ProviderB did not match, SmallAmount:ProviderA matched] reason=Unsupported bank: TYMEBANK
-[RouteDecision] bank=ABSA amount=5000.00 risk=MEDIUM provider=ProviderA fallback=true rules=[BankSupport:ProviderA matched, BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match, Fallback matched] reason=Fallback to ProviderA (ProviderA (rule failed), ProviderB (rule failed))
+[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
+[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=TYMEBANK amount=500.00 risk=LOW provider=none fallback=false rules=[BankSupport:ProviderA did not match, BankSupport:ProviderB did not match, SmallAmount:ProviderA matched] reason=Unsupported bank: TYMEBANK
+[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=ABSA amount=5000.00 risk=MEDIUM provider=ProviderA fallback=true rules=[BankSupport:ProviderA matched, BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match, Fallback matched] reason=Fallback to ProviderA (ProviderA (failed SmallAmount:ProviderA), ProviderB (does not support ABSA))
 ```
 
 **Adding a Provider C.** I would write the `ProviderC` class, add its name to
@@ -229,6 +233,17 @@ line for each.
 
 ```
 mvn clean test
+
+Results of 'mvn clean test' on 09 December 2026
+Results:
+[INFO] 
+[INFO] Tests run: 69, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  5.604 s
+[INFO] Finished at: 2026-12-09T11:23:17+02:00
 ```
 
 Test coverage includes:
