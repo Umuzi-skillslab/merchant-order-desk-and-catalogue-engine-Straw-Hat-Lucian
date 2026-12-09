@@ -109,7 +109,7 @@ public class RoutingConfig {
     }
 
     // lower numbers run first (only asks for fallback rule if no one qualifies)
-    public void setRulePriority(int bank, int amount, int fallback){
+    public void setRulePriorities(int bank, int amount, int fallback){
         this.bankRulePriority = bank;
         this.amountRulePriority = amount;
         this.fallbackRulePriority = fallback;
@@ -135,7 +135,7 @@ public class RoutingConfig {
                 "ProviderB", Set.of("CAPITEC", "FNB", "STANDARD BANK")));
         config.setRiskAmounts(new BigDecimal("5000.00"), new BigDecimal("20000.00"));
         config.setVelocity(Duration.ofMinutes(10), 3);
-        config.setRulePriority(10, 20, 90);
+        config.setRulePriorities(10, 20, 90);
         return config;
     }
 }

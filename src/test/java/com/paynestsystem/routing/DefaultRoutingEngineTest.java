@@ -202,4 +202,23 @@ class DefaultRoutingEngineTest {
         assertTrue(decision.getReason().contains("does not support ABSA"));
     }
 
+    @Test
+    void changingThePrioritiesInTheConfigChangesTheAuditTrailOrder() {
+        config.setRulePriorities(30, 20, 90);
+        List<RoutingRule> rules = List.of(
+                new BankSupportRule(config.getBankRulePriority(), "ProviderA", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderB", config),
+                new AmountRoutingRule(config.getAmountRulePriority(), "ProviderA", config),
+                new FallbackRule(config.getFallbackRulePriority(), config));
+        DefaultRoutingEngine reorderedEngine =
+                new DefaultRoutingEngine(rules, List.of(providerA, providerB), config);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = reorderedEngine.route(transaction);
+
+        assertEquals("SmallAmount:ProviderA matched", decision.getAppliedRules().get(0));
+        assertEquals("BankSupport:ProviderA matched", decision.getAppliedRules().get(1));
+        assertEquals("BankSupport:ProviderB matched", decision.getAppliedRules().get(2));
+    }
+
 }
