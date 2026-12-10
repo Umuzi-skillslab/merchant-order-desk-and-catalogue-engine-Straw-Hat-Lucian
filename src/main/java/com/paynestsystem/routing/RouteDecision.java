@@ -6,9 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Result of a routing decision: which provider was chosen and why (Capstone 3 skeleton).
- */
+//Result of a routing decision: which provider was chosen and why.
+
 public class RouteDecision {
 
     private final PaymentProvider selectedProvider;

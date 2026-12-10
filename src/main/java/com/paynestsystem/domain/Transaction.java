@@ -2,9 +2,8 @@ package com.paynestsystem.domain;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-/**
- * Represents a payment transaction for routing and risk evaluation (Capstone 3).
- */
+//Base class for routing rules: holds the priority, name and provider name.
+
 public class Transaction {
 
     private final BigDecimal amount;

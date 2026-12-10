@@ -2,9 +2,8 @@ package com.paynestsystem.risk;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Evaluates risk for a transaction (Capstone 3 — students implement scoring).
- */
+// Evaluates risk for a transaction.
+
 public interface RiskEvaluator {
 
     /**

@@ -4,17 +4,10 @@ import com.paynestsystem.domain.Transaction;
 
 public interface PaymentProvider {
 
-    /**
-     * Attempts to process the transaction through this provider.
-     *
-     * @param transaction the transaction to process
-     * @return true if processing succeeded (placeholder contract)
-     */
+    // try to process the transaction; true if it worked (simulated: works while the provider is up)
     boolean process(Transaction transaction);
 
-    /**
-     * @return true if this provider is currently available for routing
-     */
+    // true if this provider is up
     boolean isAvailable();
 
     //name used in rule name and audit trail
