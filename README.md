@@ -32,8 +32,9 @@ src/test/java/com/merchant/
   service/   OrderServiceTest
 
 src/test/java/com/paynestsystem/
-  routing/   DefaultRoutingEngineTest
+  routing/   DefaultRoutingEngineTest, DecisionLoggerTest
   risk/      BasicRiskEvaluatorTest
+  rules/     AmountRoutingRuleTest
 ```
 
 ## Design decisions
@@ -142,14 +143,19 @@ and STANDARD BANK.
 - 20: `AmountRoutingRule`, Provider A only (R1000.00 or less counts as small)
 - 90: `FallbackRule`, only looked at if nobody qualified
 
-A provider is used if all its rules match and it is up. Provider A is the
-cheap one, so it only takes small amounts. Provider B has no amount rule, so
-it takes any amount at its banks. The engine won't start if a provider is
-missing from `providerPriority`.
+These three numbers are set in `RoutingConfig` (`setRulePriorities`). The demo
+and the tests read them from there, so the order can be changed in one place.
+
+A provider is used if all its rules match and it is up. A provider with no
+rules is never used. Provider A is the cheap one, so it only takes small
+amounts. Provider B has no amount rule, so it takes any amount at its banks.
+The engine won't start if a provider is missing from `providerPriority`.
 
 The fallback rule is only checked if no provider qualifies, so it doesn't
 matter where it sits in the list. The bank is also checked first. If no
 provider supports it, nothing is chosen, even if a provider has no bank rule.
+I also check each provider's banks in the config, so a provider with no bank
+rule can't be picked for a bank it doesn't take.
 
 **Tie-break.** If both providers qualify, the first one in `providerPriority`
 wins, so A. The reason says that priority picked it.
@@ -158,8 +164,9 @@ wins, so A. The reason says that priority picked it.
 - If the bank is in neither list, nothing is chosen, `fallbackUsed` is false
   and the reason names the bank.
 - If the bank is supported but no provider qualifies, the fallback is used,
-  `fallbackUsed` is true and the reason says why nobody qualified. The
-  fallback goes to the first available provider that supports the bank.
+  `fallbackUsed` is true and the reason says why nobody qualified, including
+  the rule that turned each provider away. The fallback goes to the first
+  available provider that supports the bank.
 
 A provider that is down never qualifies. If every provider that supports the
 bank is down, the fallback still kicks in but no provider is chosen.
@@ -171,8 +178,8 @@ before this one, the level goes up one step (HIGH stays HIGH).
 the caller records the payment after it has been scored.
 
 All the numbers (the R1000.00 limit, the bank lists, the risk amounts, the 10
-minutes and the 3 payments) are in `RoutingConfig`. I made them up. Changing
-one of them makes a test fail.
+minutes, the 3 payments and the rule priorities) are in `RoutingConfig`. I made
+them up. Changing one of them makes a test fail.
 
 `ProviderA` and `ProviderB` succeed while they are up and fail while they are
 switched off with `setAvailable(false)`. The provider-down tests use that.
@@ -186,7 +193,9 @@ switched off with `setAvailable(false)`. The provider-down tests use that.
   then Fallback matched. Nobody qualified but ABSA is supported, so the
   fallback goes to ProviderA. `fallbackUsed` true, risk MEDIUM.
 
-**Sample output** from `RoutingDemo`, one line per decision:
+**Sample output** from `RoutingDemo`. `DecisionLogger` prints one line per
+decision, with the transaction time, bank, amount, risk, provider, fallback
+flag, the rules checked in order and the reason:
 
 ```
 [RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
@@ -233,17 +242,20 @@ line for each.
 
 ```
 mvn clean test
+```
 
-Results of 'mvn clean test' on 09 December 2026
+Result of `mvn clean test` on 10 December 2026:
+
+```
 Results:
 [INFO] 
-[INFO] Tests run: 69, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 74, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  5.604 s
-[INFO] Finished at: 2026-12-09T11:23:17+02:00
+[INFO] Total time:  4.820 s
+[INFO] Finished at: 2026-12-10T18:26:58+02:00
 ```
 
 Test coverage includes:
@@ -272,6 +284,15 @@ Test coverage includes:
 - The R1000.00 limit counts as small and R1000.01 does not
 - Large FNB payment goes to Provider B, Provider A down sends it to B, and
   everything down gives a fallback with no provider
-- The audit trail lists the rules in priority order
+- The audit trail lists the rules in priority order, and changing the
+  priorities in `RoutingConfig` changes that order
+- Raising or lowering the small amount limit in `RoutingConfig` changes the
+  decision
+- An unsupported bank is refused even when a provider has no bank rule, and a
+  provider with no bank rule can't be picked for a bank it doesn't take
+- The fallback reason names the rule that turned each provider away
+- The log line includes the transaction time, bank, provider and fallback flag
+- `AmountRoutingRule` on its own: under, on and over the limit, a changed
+  limit, and its name
 - Risk either side of each threshold, and the 3 payments in 10 minutes rule
   (older payments, other banks and the payment itself don't count)
