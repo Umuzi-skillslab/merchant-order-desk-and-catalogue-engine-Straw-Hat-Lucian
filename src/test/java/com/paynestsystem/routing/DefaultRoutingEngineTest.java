@@ -33,8 +33,8 @@ class DefaultRoutingEngineTest {
 
         // priorities come from the config
         List<RoutingRule> rules = List.of(
-                new BankSupportRule(config.getAmountRulePriority(), "ProviderA", config),
-                new BankSupportRule(config.getAmountRulePriority(), "ProviderB", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderA", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderB", config),
                 new AmountRoutingRule(config.getAmountRulePriority(), "ProviderA", config),
                 new FallbackRule(config.getFallbackRulePriority(), config));
 
@@ -158,7 +158,7 @@ class DefaultRoutingEngineTest {
     @Test
     void providerWithNoBankRuleCannotTakeABankItDoesNotSupport() {
         List<RoutingRule> rules = List.of(
-                new BankSupportRule(10, "ProviderB", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderB", config),
                 new AmountRoutingRule(20, "ProviderA", config));
         DefaultRoutingEngine looseEngine =
                 new DefaultRoutingEngine(rules, List.of(providerA, providerB), config);
@@ -219,6 +219,17 @@ class DefaultRoutingEngineTest {
         assertEquals("SmallAmount:ProviderA matched", decision.getAppliedRules().get(0));
         assertEquals("BankSupport:ProviderA matched", decision.getAppliedRules().get(1));
         assertEquals("BankSupport:ProviderB matched", decision.getAppliedRules().get(2));
+    }
+
+    @Test
+    void reasonExplainsWhyTheOtherProviderWasPassedOver() {
+        providerA.setAvailable(false);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertTrue(decision.getReason().contains("passed over: ProviderA (unavailable)"));
     }
 
 }

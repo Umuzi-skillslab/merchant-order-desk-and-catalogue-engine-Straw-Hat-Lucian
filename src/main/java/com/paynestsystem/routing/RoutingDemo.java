@@ -26,8 +26,8 @@ public class RoutingDemo {
 
         // priorities come from the config
         List<RoutingRule> rules = List.of(
-                new BankSupportRule(config.getAmountRulePriority(), "ProviderA", config),
-                new BankSupportRule(config.getAmountRulePriority(), "ProviderB", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderA", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderB", config),
                 new AmountRoutingRule(config.getAmountRulePriority(), "ProviderA", config),
                 new FallbackRule(config.getFallbackRulePriority(), config));
 

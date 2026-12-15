@@ -82,7 +82,8 @@ public class DefaultRoutingEngine implements RoutingEngine {
         if (!qualified.isEmpty()) {
             PaymentProvider chosen = pickByPriority(qualified);
             String reason = qualified.size() == 1
-                    ? chosen.getName() + " qualified"
+                    ? chosen.getName() + " was the only provider that qualified"
+                    + (rejectionNotes.isEmpty() ? "" : "; passed over: " + String.join(", ", rejectionNotes))
                     : "Matched " + String.join(", ", qualified) + "; selected " + chosen.getName() + " by priority";
             return new RouteDecision(chosen, reason, trail, false);
         }
