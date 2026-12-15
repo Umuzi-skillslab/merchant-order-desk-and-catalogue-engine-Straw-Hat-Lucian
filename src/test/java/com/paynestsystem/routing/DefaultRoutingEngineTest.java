@@ -242,4 +242,22 @@ class DefaultRoutingEngineTest {
         assertTrue(decision.getAppliedRules().contains("Availability:ProviderA unavailable"));
     }
 
+    @Test
+    void reversingProviderPriorityChangesTheTieBreakWinner() {
+        config.setProviderPriority(List.of("ProviderB", "ProviderA"));
+        List<RoutingRule> rules = List.of(
+                new BankSupportRule(config.getBankRulePriority(), "ProviderA", config),
+                new BankSupportRule(config.getBankRulePriority(), "ProviderB", config),
+                new AmountRoutingRule(config.getAmountRulePriority(), "ProviderA", config),
+                new FallbackRule(config.getFallbackRulePriority(), config));
+        DefaultRoutingEngine reversedEngine =
+                new DefaultRoutingEngine(rules, List.of(providerA, providerB), config);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = reversedEngine.route(transaction);
+
+        assertSame(providerB, decision.getSelectedProvider());
+        assertTrue(decision.getReason().contains("selected ProviderB by priority"));
+    }
+
 }

@@ -7,13 +7,14 @@ import com.paynestsystem.rules.RoutingRule;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+// picks a provider for a transaction. Rules run lowest priority number first.
+// A provider qualifies if its rules match, it supports the bank and it is up.
 public class DefaultRoutingEngine implements RoutingEngine {
 
     private final List<RoutingRule> rules;
@@ -44,6 +45,8 @@ public class DefaultRoutingEngine implements RoutingEngine {
         Set<String> failedProviders = new HashSet<>();
         Map<String, String> failedRuleNames = new LinkedHashMap<>();
 
+
+        // run the provider rules in order and write each result in the trail
         for (RoutingRule rule : rules) {
             if (rule.providerName() == null) {
                 continue;
@@ -57,8 +60,9 @@ public class DefaultRoutingEngine implements RoutingEngine {
             }
         }
 
-        if (!config.supportsBank(bank)){
-            return new RouteDecision(null, "Unsupported bank: " +bank, trail, false);
+        // nobody supports this bank, so nothing is chosen and there is no fallback
+        if (!config.supportsBank(bank)) {
+            return new RouteDecision(null, "Unsupported bank: " + bank, trail, false);
         }
 
         List<String> qualified = new ArrayList<>();
@@ -68,8 +72,8 @@ public class DefaultRoutingEngine implements RoutingEngine {
             String name = provider.getName();
             if (!evaluatedProviders.contains(name)) {
                 rejectionNotes.add(name + " (no rules)");
-            } else if (!config.supports(name, bank)){
-                rejectionNotes.add(name + " (does not support "  + bank + ")");
+            } else if (!config.supports(name, bank)) {
+                rejectionNotes.add(name + " (does not support " + bank + ")");
             } else if (failedProviders.contains(name)) {
                 rejectionNotes.add(name + " (failed " + failedRuleNames.get(name) + ")");
             } else if (!provider.isAvailable()) {
@@ -89,7 +93,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
             return new RouteDecision(chosen, reason, trail, false);
         }
 
-
+        // nobody qualified, so only now do we ask the fallback rule
         boolean fallbackRuleMatched = false;
         for (RoutingRule rule : rules) {
             if (rule.providerName() == null) {
