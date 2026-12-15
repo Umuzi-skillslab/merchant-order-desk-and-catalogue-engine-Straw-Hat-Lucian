@@ -74,6 +74,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 rejectionNotes.add(name + " (failed " + failedRuleNames.get(name) + ")");
             } else if (!provider.isAvailable()) {
                 rejectionNotes.add(name + " (unavailable)");
+                trail.add("Availability:" + name + " unavailable");
             } else {
                 qualified.add(name);
             }

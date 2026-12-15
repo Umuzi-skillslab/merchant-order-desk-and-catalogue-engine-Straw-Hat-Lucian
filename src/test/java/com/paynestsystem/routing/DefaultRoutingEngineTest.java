@@ -232,4 +232,14 @@ class DefaultRoutingEngineTest {
         assertTrue(decision.getReason().contains("passed over: ProviderA (unavailable)"));
     }
 
+    @Test
+    void auditTrailRecordsAProviderThatIsDown() {
+        providerA.setAvailable(false);
+        Transaction transaction = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertTrue(decision.getAppliedRules().contains("Availability:ProviderA unavailable"));
+    }
+
 }
