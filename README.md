@@ -34,7 +34,7 @@ src/test/java/com/merchant/
 src/test/java/com/paynestsystem/
   routing/   DefaultRoutingEngineTest, DecisionLoggerTest
   risk/      BasicRiskEvaluatorTest
-  rules/     AmountRoutingRuleTest
+  rules/     AmountRoutingRuleTest, BankSupportRuleTest, FallbackRuleTest
 ```
 
 ## Design decisions
@@ -159,6 +159,8 @@ rule can't be picked for a bank it doesn't take.
 
 **Tie-break.** If both providers qualify, the first one in `providerPriority`
 wins, so A. The reason says that priority picked it.
+There is a test that reverses `providerPriority` and checks that B wins, so
+the winner follows the config and not the order the providers were passed in.
 
 **Unsupported bank vs fallback.** These are different.
 - If the bank is in neither list, nothing is chosen, `fallbackUsed` is false
@@ -168,7 +170,9 @@ wins, so A. The reason says that priority picked it.
   the rule that turned each provider away. The fallback goes to the first
   available provider that supports the bank.
 
-A provider that is down never qualifies. If every provider that supports the
+A provider that is down never qualifies. The trail notes it as
+`Availability:ProviderA unavailable`, and if another provider is chosen the
+reason says who was passed over and why. If every provider that supports the
 bank is down, the fallback still kicks in but no provider is chosen.
 
 **Risk.** `BasicRiskEvaluator` is LOW under R5000.00, MEDIUM from R5000.00 and
@@ -184,7 +188,7 @@ them up. Changing one of them makes a test fail.
 `ProviderA` and `ProviderB` succeed while they are up and fail while they are
 switched off with `setAvailable(false)`. The provider-down tests use that.
 
-**Two examples**
+**Three examples**
 - R500.00 from FNB. Rules checked: BankSupport:ProviderA matched,
   BankSupport:ProviderB matched, SmallAmount:ProviderA matched. Both qualify,
   so ProviderA wins on priority. `fallbackUsed` false, risk LOW.
@@ -192,15 +196,21 @@ switched off with `setAvailable(false)`. The provider-down tests use that.
   BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match,
   then Fallback matched. Nobody qualified but ABSA is supported, so the
   fallback goes to ProviderA. `fallbackUsed` true, risk MEDIUM.
+- R500.00 from FNB with Provider A switched off. Both providers match their
+  rules, but ProviderA is down, so the trail adds `Availability:ProviderA
+  unavailable`. ProviderB is the only one that qualifies and the reason says
+  ProviderA was passed over. `fallbackUsed` false, risk LOW.
+
 
 **Sample output** from `RoutingDemo`. `DecisionLogger` prints one line per
 decision, with the transaction time, bank, amount, risk, provider, fallback
 flag, the rules checked in order and the reason:
 
 ```
-[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
-[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=TYMEBANK amount=500.00 risk=LOW provider=none fallback=false rules=[BankSupport:ProviderA did not match, BankSupport:ProviderB did not match, SmallAmount:ProviderA matched] reason=Unsupported bank: TYMEBANK
-[RouteDecision] time=2026-12-09T09:10:35.870039200Z bank=ABSA amount=5000.00 risk=MEDIUM provider=ProviderA fallback=true rules=[BankSupport:ProviderA matched, BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match, Fallback matched] reason=Fallback to ProviderA (ProviderA (failed SmallAmount:ProviderA), ProviderB (does not support ABSA))
+[RouteDecision] time=2026-12-16T06:46:40.095340500Z bank=FNB amount=500.00 risk=LOW provider=ProviderA fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched] reason=Matched ProviderA, ProviderB; selected ProviderA by priority
+[RouteDecision] time=2026-12-16T06:46:40.095340500Z bank=TYMEBANK amount=500.00 risk=LOW provider=none fallback=false rules=[BankSupport:ProviderA did not match, BankSupport:ProviderB did not match, SmallAmount:ProviderA matched] reason=Unsupported bank: TYMEBANK
+[RouteDecision] time=2026-12-16T06:46:40.095340500Z bank=ABSA amount=5000.00 risk=MEDIUM provider=ProviderA fallback=true rules=[BankSupport:ProviderA matched, BankSupport:ProviderB did not match, SmallAmount:ProviderA did not match, Fallback matched] reason=Fallback to ProviderA (ProviderA (failed SmallAmount:ProviderA), ProviderB (does not support ABSA))
+[RouteDecision] time=2026-12-16T06:46:40.109339500Z bank=FNB amount=500.00 risk=LOW provider=ProviderB fallback=false rules=[BankSupport:ProviderA matched, BankSupport:ProviderB matched, SmallAmount:ProviderA matched, Availability:ProviderA unavailable] reason=ProviderB was the only provider that qualified; passed over: ProviderA (unavailable)```
 ```
 
 **Adding a Provider C.** I would write the `ProviderC` class, add its name to
@@ -234,9 +244,9 @@ List<PaymentMethod> methods = List.of(new CardPayment(), new EftPayment(),
         new WalletPayment(20000), new BuyNowPayLaterPayment());
 ```
 
-To see the routing demo, run `RoutingDemo` in IntelliJ. It routes three
-payments (a low amount, an unsupported bank and a fallback) and prints one log
-line for each.
+To see the routing demo, run `RoutingDemo` in IntelliJ. It routes four
+payments (a low amount, an unsupported bank, a fallback and one with Provider A
+switched off) and prints one log line for each.
 
 ## Running the tests
 
@@ -244,18 +254,19 @@ line for each.
 mvn clean test
 ```
 
-Result of `mvn clean test` on 10 December 2026:
+Result of `mvn clean test` on 16 December 2026:
 
 ```
 Results:
 [INFO] 
-[INFO] Tests run: 74, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 77, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  4.820 s
-[INFO] Finished at: 2026-12-10T18:26:58+02:00
+[INFO] Total time:  5.399 s
+[INFO] Finished at: 2026-12-16T08:50:41+02:00
+[INFO] ------------------------------------------------------------------------
 ```
 
 Test coverage includes:
@@ -281,9 +292,12 @@ Test coverage includes:
 - Routing: low amount goes to Provider A by priority, unsupported bank gets
   no provider and no fallback, supported bank with no qualifying provider
   uses the fallback
+- Reversing `providerPriority` makes Provider B win the tie-break
 - The R1000.00 limit counts as small and R1000.01 does not
 - Large FNB payment goes to Provider B, Provider A down sends it to B, and
   everything down gives a fallback with no provider
+- The reason for a single qualified provider says who was passed over, and the
+    trail records a provider that is down
 - The audit trail lists the rules in priority order, and changing the
   priorities in `RoutingConfig` changes that order
 - Raising or lowering the small amount limit in `RoutingConfig` changes the
@@ -292,7 +306,7 @@ Test coverage includes:
   provider with no bank rule can't be picked for a bank it doesn't take
 - The fallback reason names the rule that turned each provider away
 - The log line includes the transaction time, bank, provider and fallback flag
-- `AmountRoutingRule` on its own: under, on and over the limit, a changed
-  limit, and its name
+- AmountRoutingRule`, `BankSupportRule` and `FallbackRule` on their own,
+    including the R1000.00 boundary and an unsupported bank
 - Risk either side of each threshold, and the 3 payments in 10 minutes rule
   (older payments, other banks and the payment itself don't count)

@@ -22,7 +22,9 @@ public class RoutingDemo {
     public static void main(String[] args) {
         RoutingConfig config = RoutingConfig.defaults();
 
-        List<PaymentProvider> providers = List.of(new ProviderA(), new ProviderB());
+        ProviderA providerA = new ProviderA();
+        ProviderB providerB = new ProviderB();
+        List<PaymentProvider> providers = List.of(providerA, providerB);
 
         // priorities come from the config
         List<RoutingRule> rules = List.of(
@@ -36,6 +38,8 @@ public class RoutingDemo {
         BasicRiskEvaluator evaluator = new BasicRiskEvaluator(config, history);
         DecisionLogger logger = new DecisionLogger();
 
+
+        // the three scenarios from the brief: low amount, unsupported bank, fallback
         List<Transaction> scenarios = List.of(
                 new Transaction(new BigDecimal("500.00"), "FNB", Instant.now()),
                 new Transaction(new BigDecimal("500.00"), "TYMEBANK", Instant.now()),
@@ -47,5 +51,13 @@ public class RoutingDemo {
             logger.log(transaction, decision, risk);
             history.record(transaction);
         }
+
+
+        // provider A goes down, so a small FNB payment has to go to B
+        providerA.setAvailable(false);
+        Transaction whileADown = new Transaction(new BigDecimal("500.00"), "FNB", Instant.now());
+        RouteDecision downDecision = engine.route(whileADown);
+        logger.log(whileADown, downDecision, evaluator.evaluate(whileADown));
+        history.record(whileADown);
     }
 }
